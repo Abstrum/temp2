@@ -1,0 +1,58 @@
+# Goes in .github/workflows/build.yml
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # Keeps one signing key, so new builds install over old ones
+      - name: Signing key
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add debug.keystore
+            git commit -m "Add signing key"
+            git push
+          fi
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+
+      # Lets you upload every file to the repo root
+      - name: Arrange files
+        run: |
+          J=app/src/main/java/com/example/blocker
+          mkdir -p $J app/src/main/res/xml app/src/main/res/values
+          if [ -f build.gradle ]; then mv build.gradle app/; fi
+          if [ -f AndroidManifest.xml ]; then mv AndroidManifest.xml app/src/main/; fi
+          if [ -f device_admin.xml ]; then mv device_admin.xml app/src/main/res/xml/; fi
+          if [ -f targets.xml ]; then mv targets.xml app/src/main/res/values/; fi
+          for f in *.java; do if [ -f "$f" ]; then mv "$f" $J/; fi; done
+
+      - run: gradle :app:assembleDebug
+
+      - run: cp app/build/outputs/apk/debug/app-debug.apk blocker.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blocker
+          path: blocker.apk

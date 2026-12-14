@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/values/targets.xml -->
+<resources>
+    <!-- One package per line. Add or remove, then rebuild. -->
+    <string-array name="targets">
+        <item>com.garena.game.ffi</item>
+        <item>com.dts.freefiremax</item>
+    </string-array>
+</resources>
